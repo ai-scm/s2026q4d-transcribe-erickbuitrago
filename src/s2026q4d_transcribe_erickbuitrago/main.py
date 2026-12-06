@@ -1,4 +1,5 @@
 import argparse
+import wave
 from pathlib import Path
 
 from s2026q4d_transcribe_erickbuitrago.services.audio_extractor import (
@@ -58,12 +59,20 @@ def main() -> None:
     # Procesa un chunk a la vez para no acumular todos los segmentos ni los WAV en memoria.
     ultimo_tiempo_final = 0.0
     cantidad_chunks = len(audio_chunks)
+    desplazamiento = 0.0
     for indice_chunk, audio_chunk in enumerate(audio_chunks):
-        # Calcula el desplazamiento para conservar los tiempos de la grabación completa.
-        desplazamiento = indice_chunk * AudioExtractor.CHUNK_DURATION_SECONDS
+        # Lee la duración real del WAV; FFmpeg puede crear chunks algo mayores a 5 minutos.
+        with wave.open(str(audio_chunk), "rb") as archivo_wav:
+            frecuencia_muestreo = archivo_wav.getframerate()
+            if frecuencia_muestreo <= 0:
+                raise ValueError(f"El WAV tiene una frecuencia inválida: {audio_chunk}")
+            duracion_chunk = archivo_wav.getnframes() / frecuencia_muestreo
+
+        # El offset acumulado evita traslapes si los chunks no duran exactamente 300 segundos.
         print(
             f"Procesando chunk {indice_chunk + 1}/{cantidad_chunks}: {audio_chunk} "
-            f"(desplazamiento: {desplazamiento} s)",
+            f"(desplazamiento: {desplazamiento:.3f} s, "
+            f"duración: {duracion_chunk:.3f} s)",
             flush=True,
         )
 
@@ -97,9 +106,11 @@ def main() -> None:
 
         # Borra el WAV solo después de transcribir y guardar correctamente todo el chunk.
         audio_chunk.unlink()
+        desplazamiento += duracion_chunk
         print(
             f"Chunk {indice_chunk + 1}/{cantidad_chunks} completado: "
-            f"{cantidad_segmentos} segmentos; archivo temporal eliminado.",
+            f"{cantidad_segmentos} segmentos; archivo temporal eliminado. "
+            f"Próximo desplazamiento: {desplazamiento:.3f} s.",
             flush=True,
         )
 
