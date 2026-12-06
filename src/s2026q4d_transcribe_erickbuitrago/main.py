@@ -1,4 +1,5 @@
 import argparse
+import math
 import wave
 from pathlib import Path
 
@@ -80,10 +81,46 @@ def main() -> None:
         cantidad_segmentos = 0
         for segment in whisper.transcribe(audio_chunk):
             cantidad_segmentos += 1
-            # Ajusta los tiempos al audio completo y guarda el segmento inmediatamente.
+            # Whisper puede extender los tiempos de sus ventanas más allá del límite del chunk.
+            if not math.isfinite(segment.start) or not math.isfinite(segment.end):
+                # Deja que SubtitleWriter rechace tiempos no finitos con su validación.
+                inicio_chunk = segment.start
+                fin_chunk = segment.end
+            elif segment.start >= duracion_chunk or segment.end <= 0:
+                # Omite segmentos que no intersectan con el audio de este chunk.
+                print(
+                    f"Se omite el segmento {cantidad_segmentos} del chunk "
+                    f"{indice_chunk + 1}: sus tiempos "
+                    f"({segment.start:.3f} - {segment.end:.3f} s) "
+                    "quedan fuera de la duración del WAV.",
+                    flush=True,
+                )
+                continue
+            else:
+                # Recorta los tiempos a los límites reales del WAV para evitar traslapes.
+                inicio_chunk = max(0.0, segment.start)
+                fin_chunk = min(duracion_chunk, segment.end)
+                if fin_chunk < inicio_chunk:
+                    print(
+                        f"Se omite el segmento {cantidad_segmentos} del chunk "
+                        f"{indice_chunk + 1}: no tiene duración válida dentro del WAV.",
+                        flush=True,
+                    )
+                    continue
+
+                if inicio_chunk != segment.start or fin_chunk != segment.end:
+                    print(
+                        f"Se ajustan los tiempos del segmento {cantidad_segmentos} "
+                        f"al límite del chunk: "
+                        f"{segment.start:.3f}-{segment.end:.3f} s -> "
+                        f"{inicio_chunk:.3f}-{fin_chunk:.3f} s.",
+                        flush=True,
+                    )
+
+            # Aplica el desplazamiento del chunk y guarda el segmento inmediatamente.
             segmento_ajustado = TranscriptionSegment(
-                start=segment.start + desplazamiento,
-                end=segment.end + desplazamiento,
+                start=inicio_chunk + desplazamiento,
+                end=fin_chunk + desplazamiento,
                 text=segment.text,
             )
             try:
