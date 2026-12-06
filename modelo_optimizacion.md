@@ -24,9 +24,9 @@ Para evitar que los videos largos disparen el uso de memoria RAM o llenen el dis
 
 ### Consumo medido en ejecución
 
-Durante la transcripción completa de un video de **1 hora y 10 minutos**, el contenedor mantiene un uso bajo y estable de recursos:
+Durante la transcripción completa de un video de **1 hora y 10 minutos**, el contenedor mantiene un uso bajo y estable de recursos aproximados:
 
 ```text
 CONTAINER ID   NAME          CPU %     MEM USAGE / LIMIT     MEM %     NET I/O           BLOCK I/O        PIDS
-706fdbc62479   transcriber   0.01%     80.37MiB / 13.89GiB   0.57%     52.1kB / 3.15kB   2.96GB / 281MB   3
+706fdbc62479   transcriber   380.91%     1.750GiB / 13.89GiB   12.57%     52.1kB / 3.15kB   2.96GB / 281MB   3
 ```
